@@ -1,0 +1,22 @@
+{
+  "name": "fraud-postgres-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "postgres_user",
+    "database.password": "postgres_password",
+    "database.dbname": "fraud_db",
+    "topic.prefix": "argos",
+    "schema.include.list": "public",
+    "table.include.list": "public.transactions,public.login_events,public.users,public.accounts,public.payment_methods",
+    "plugin.name": "pgoutput",
+    "publication.autocreate.mode": "filtered",
+    "snapshot.mode": "initial",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter.schemas.enable": "false"
+  }
+}

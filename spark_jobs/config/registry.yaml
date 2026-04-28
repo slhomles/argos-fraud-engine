@@ -11,6 +11,7 @@ spark_packages:
   - org.apache.iceberg:iceberg-aws-bundle:1.4.3
   - org.apache.hadoop:hadoop-aws:3.3.4
   - com.amazonaws:aws-java-sdk-bundle:1.12.262
+  - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0
 
 # 3. Các cấu hình Spark Session tĩnh
 spark_config:

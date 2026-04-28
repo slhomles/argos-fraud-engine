@@ -1,28 +1,6 @@
 import os
-from pyspark.sql import SparkSession
 from pyspark.sql.functions import year, month, dayofmonth, current_timestamp
-
-# 1. Bổ sung chính xác package aws-sdk để tránh lỗi S3A
-os.environ['PYSPARK_SUBMIT_ARGS'] = (
-    '--packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0,'
-    'org.apache.hadoop:hadoop-aws:3.3.4,'
-    'com.amazonaws:aws-java-sdk-bundle:1.12.262 '
-    'pyspark-shell'
-)
-
-def create_spark_session():
-    spark = SparkSession.builder \
-        .appName("KafkaToBronze") \
-        .config("spark.hadoop.fs.s3a.endpoint", "http://minio:9000") \
-        .config("spark.hadoop.fs.s3a.access.key", "minioadmin") \
-        .config("spark.hadoop.fs.s3a.secret.key", "minioadmin") \
-        .config("spark.hadoop.fs.s3a.path.style.access", "true") \
-        .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem") \
-        .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false") \
-        .getOrCreate()
-    
-    spark.sparkContext.setLogLevel("WARN")
-    return spark
+from utils.config_loader import create_spark_session
 
 def process_bronze_stream(spark, topic_name, output_path, checkpoint_path):
     print(f"Bắt đầu stream topic {topic_name} về {output_path}...")
@@ -63,7 +41,7 @@ def process_bronze_stream(spark, topic_name, output_path, checkpoint_path):
     return query
 
 if __name__ == "__main__":
-    spark = create_spark_session()
+    spark = create_spark_session("KafkaToBronze")
     
     transactions_query = process_bronze_stream(
         spark, 

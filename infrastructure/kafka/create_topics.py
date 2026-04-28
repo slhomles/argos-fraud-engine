@@ -1,5 +1,6 @@
-import subprocess
 import sys
+from confluent_kafka.admin import AdminClient, NewTopic
+from confluent_kafka import KafkaException
 
 # Cấu hình danh sách Topics và số lượng Partition theo yêu cầu kỹ thuật
 TOPICS_CONFIG = {
@@ -11,7 +12,6 @@ TOPICS_CONFIG = {
     "argos.alerts.fraud": {"partitions": 1, "desc": "Chứa cảnh báo đầu ra gửi SMS/Notification"}
 }
 
-KAFKA_CONTAINER = "fraud_kafka"
 BOOTSTRAP_SERVER = "localhost:9092"
 
 def create_topics():
@@ -19,36 +19,46 @@ def create_topics():
     print("   ARGOS FRAUD ENGINE - KAFKA TOPICS CREATION SCRIPT           ")
     print("===============================================================\n")
 
-    for topic_name, info in TOPICS_CONFIG.items():
-        partitions = info["partitions"]
-        desc = info["desc"]
-        
-        cmd = [
-            "docker", "exec", KAFKA_CONTAINER,
-            "kafka-topics",
-            "--bootstrap-server", BOOTSTRAP_SERVER,
-            "--create",
-            "--if-not-exists",
-            "--topic", topic_name,
-            "--partitions", str(partitions),
-            "--replication-factor", "1"
-        ]
-        
-        try:
-            result = subprocess.run(cmd, capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL)
-            print(f" [OK] Topic '{topic_name}' ({partitions} partitions)")
-            print(f"      -> Lý do: {desc}\n")
-        except subprocess.CalledProcessError as e:
-            print(f" [ERROR] Không thể tạo Topic '{topic_name}': {e.stderr.strip()}\n")
+    admin_client = AdminClient({'bootstrap.servers': BOOTSTRAP_SERVER})
+    
+    # Lấy danh sách các topic hiện có để tránh báo lỗi tạo đè
+    try:
+        metadata = admin_client.list_topics(timeout=10)
+        existing_topics = set(metadata.topics.keys())
+    except KafkaException as e:
+        print(f" [ERROR] Không thể kết nối tới Kafka ({BOOTSTRAP_SERVER}): {e}")
+        sys.exit(1)
 
-    print("===============================================================")
+    new_topics = []
+    for topic_name, info in TOPICS_CONFIG.items():
+        if topic_name not in existing_topics:
+            new_topics.append(NewTopic(topic_name, num_partitions=info["partitions"], replication_factor=1))
+        else:
+            print(f" [SKIP] Topic '{topic_name}' đã tồn tại.")
+
+    if new_topics:
+        # Gọi API tạo topic
+        fs = admin_client.create_topics(new_topics)
+
+        # Chờ kết quả tạo topic
+        for topic, f in fs.items():
+            try:
+                f.result()  # Bắt lỗi nếu thất bại
+                desc = TOPICS_CONFIG[topic]["desc"]
+                partitions = TOPICS_CONFIG[topic]["partitions"]
+                print(f" [OK] Đã tạo Topic '{topic}' ({partitions} partitions)")
+                print(f"      -> Lý do: {desc}\n")
+            except Exception as e:
+                print(f" [ERROR] Không thể tạo Topic '{topic}': {e}\n")
+
+    print("\n===============================================================")
     print("   DANH SÁCH TOPICS HIỆN CÓ TRONG KAFKA CLUSTER               ")
     print("===============================================================")
-    list_cmd = [
-        "docker", "exec", KAFKA_CONTAINER,
-        "kafka-topics", "--bootstrap-server", BOOTSTRAP_SERVER, "--list"
-    ]
-    subprocess.run(list_cmd, stdin=subprocess.DEVNULL)
+    metadata = admin_client.list_topics(timeout=10)
+    for t in metadata.topics.values():
+        # Bỏ qua các topic nội bộ của Kafka/Debezium
+        if not t.topic.startswith('__'):
+            print(f" - {t.topic} ({len(t.partitions)} partitions)")
 
 if __name__ == "__main__":
     create_topics()

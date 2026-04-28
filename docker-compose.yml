@@ -65,17 +65,30 @@ services:
       OFFSET_STORAGE_TOPIC: my_connect_offsets
       STATUS_STORAGE_TOPIC: my_connect_statuses
 
-  # 5. ClickHouse (Real-time OLAP)
-  clickhouse:
-    image: clickhouse/clickhouse-server:23.8.2.7-alpine
-    container_name: fraud_clickhouse
+  # 5. Apache Flink (Rule Engine & Stream Processing)
+  jobmanager:
+    image: flink:1.18.1-scala_2.12-java11
+    container_name: fraud_flink_jobmanager
     ports:
-      - "8123:8123"
-      - "9000:9000"
-    ulimits:
-      nofile:
-        soft: 262144
-        hard: 262144
+      - "8081:8081"
+    command: jobmanager
+    environment:
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: jobmanager
+  
+  taskmanager:
+    image: flink:1.18.1-scala_2.12-java11
+    # Bỏ dòng container_name để Docker tự động sinh tên cho các bản sao (ví dụ: taskmanager-1, taskmanager-2)
+    depends_on:
+      - jobmanager
+    command: taskmanager
+    scale: 2
+    environment:
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: jobmanager
+        taskmanager.numberOfTaskSlots: 2
 
   # 6. MinIO (Lakehouse Storage)
   minio:
@@ -91,7 +104,7 @@ services:
 
   # 7. Iceberg REST Catalog (Thay thế cho Hive Metastore)
   iceberg-rest:
-    image: tabulario/iceberg-rest:latest
+    image: tabulario/iceberg-rest:1.5.0
     container_name: fraud_iceberg_rest
     depends_on:
       - minio

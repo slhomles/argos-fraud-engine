@@ -1,13 +1,12 @@
 import time
 import random
 import json
-import sys
+# pyfly: ignore [missing-import]
 from faker import Faker
 import psycopg2
 from psycopg2.extras import execute_values
 import uuid
 
-sys.stdout.reconfigure(encoding='utf-8')
 fake = Faker()
 
 DB_PARAMS = {
@@ -36,21 +35,11 @@ def generate_initial_data(conn, num_users=1000):
     users = []
     accounts = []
     payment_methods = []
-    
-    seen_emails = set()
-    seen_phones = set()
 
     for _ in range(num_users):
         user_id = str(uuid.uuid4())
-        
-        while True:
-            phone = fake.phone_number()[:20]
-            email = fake.email()
-            if phone not in seen_phones and email not in seen_emails:
-                seen_phones.add(phone)
-                seen_emails.add(email)
-                break
-                
+        phone = fake.phone_number()[:20]
+        email = fake.email()
         kyc_status = random.choice(['PENDING', 'VERIFIED', 'REJECTED'])
         account_tier = random.choice(['STANDARD', 'PREMIUM', 'VIP'])
         

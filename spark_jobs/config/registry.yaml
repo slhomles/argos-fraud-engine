@@ -1,0 +1,48 @@
+# Bảng đăng ký cấu hình tập trung cho toàn bộ Spark Jobs (Argos Fraud Engine)
+
+# 1. Cấu hình môi trường AWS (Dành cho S3/MinIO)
+aws:
+  region: us-east-1
+  default_region: us-east-1
+
+# 2. Cấu hình các gói thư viện phụ thuộc (Packages) cần tải khi Spark khởi động
+spark_packages:
+  - org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.4.3
+  - org.apache.iceberg:iceberg-aws-bundle:1.4.3
+  - org.apache.hadoop:hadoop-aws:3.3.4
+  - com.amazonaws:aws-java-sdk-bundle:1.12.262
+
+# 3. Các cấu hình Spark Session tĩnh
+spark_config:
+  # Tối ưu hóa hiệu năng cơ bản
+  "spark.sql.streaming.schemaInference": "true"
+  "spark.sql.shuffle.partitions": "4"
+  "spark.default.parallelism": "4"
+  "spark.driver.extraJavaOptions": "-Daws.region=us-east-1"
+  "spark.executor.extraJavaOptions": "-Daws.region=us-east-1"
+
+  # Tích hợp Iceberg extension
+  "spark.sql.extensions": "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
+
+  # Cấu hình Iceberg Catalog (Trỏ tới Iceberg REST Server)
+  "spark.sql.catalog.demo": "org.apache.iceberg.spark.SparkCatalog"
+  "spark.sql.catalog.demo.type": "rest"
+  "spark.sql.catalog.demo.uri": "http://iceberg-rest:8181"
+  "spark.sql.catalog.demo.io-impl": "org.apache.iceberg.aws.s3.S3FileIO"
+  "spark.sql.defaultCatalog": "demo"
+
+  # Cấu hình MinIO qua Iceberg AWS S3 properties
+  "spark.sql.catalog.demo.s3.endpoint": "http://minio:9000"
+  "spark.sql.catalog.demo.s3.path-style-access": "true"
+  "spark.sql.catalog.demo.s3.access-key-id": "minioadmin"
+  "spark.sql.catalog.demo.s3.secret-access-key": "minioadmin"
+  "spark.sql.catalog.demo.s3.region": "us-east-1"
+  "spark.sql.catalog.demo.client.region": "us-east-1"
+
+  # Cấu hình MinIO qua Hadoop S3A properties (Cần cho việc đọc/ghi checkpoint)
+  "spark.hadoop.fs.s3a.endpoint": "http://minio:9000"
+  "spark.hadoop.fs.s3a.access.key": "minioadmin"
+  "spark.hadoop.fs.s3a.secret.key": "minioadmin"
+  "spark.hadoop.fs.s3a.path.style.access": "true"
+  "spark.hadoop.fs.s3a.impl": "org.apache.hadoop.fs.s3a.S3AFileSystem"
+  "spark.hadoop.fs.s3a.connection.ssl.enabled": "false"

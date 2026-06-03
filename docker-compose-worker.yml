@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  spark-worker:
+    image: bitnamilegacy/spark:3.5.0
+    container_name: fraud_spark_worker_remote
+    restart: always
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://172.31.3.78:7077  # Private IP của Master Node
+      - SPARK_WORKER_MEMORY=6G
+      - SPARK_WORKER_CORES=2
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+    volumes:
+      # Mount mã nguồn (Bắt buộc phải có source code trên máy mới)
+      - ./spark_jobs:/opt/bitnami/spark/spark_jobs
+      - ./config:/opt/fraud_engine/config
+    network_mode: "host" # Giúp giao tiếp mạng trực tiếp với Master không bị NAT
+
+  # Kafka Broker (Node 2)
+  kafka:
+    image: confluentinc/cp-kafka:7.7.1
+    container_name: kafka_broker_2
+    restart: always
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+      - "9093:9093"
+    environment:
+      # Định danh & Vai trò
+      KAFKA_NODE_ID: 2
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      
+      # Giao tiếp & Listener
+      KAFKA_LISTENERS: 'INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://172.31.4.103:29092,EXTERNAL://13.158.5.159:9092'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'INTERNAL'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      
+      # Quorum Voters (Khai báo đủ 3 controller của cả 3 node)
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@172.31.3.78:9093,2@172.31.4.103:9093,3@172.31.11.172:9093'
+      
+      # Cấu hình cụm 3 node (Replication & ISR)
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: 'false'
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      
+      # Tối ưu tài nguyên
+      KAFKA_HEAP_OPTS: "-Xms4G -Xmx4G -XX:+UseG1GC"
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - ./docker_data/kafka/data:/var/lib/kafka/data
